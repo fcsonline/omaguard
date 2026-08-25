@@ -42,6 +42,7 @@ Item {
 
   readonly property int refreshIntervalSec: intSetting("refreshIntervalSec", 30, 5, 3600)
   readonly property bool notifyOnBlocked: boolSetting("notifyOnBlocked", true)
+  readonly property bool notifyOnDisconnected: boolSetting("notifyOnDisconnected", true)
   readonly property string rulesPath: stringSetting("rulesPath", "/etc/usbguard/rules.conf")
 
   signal deviceBlocked(var device)
@@ -170,7 +171,25 @@ Item {
     if (!event) return
 
     if (Model.isBlockedInsert(event)) announceBlocked(event.device)
+    else if (Model.isDeviceRemove(event)) announceDisconnected(event.device)
     eventRefresh.restart()
+  }
+
+  function announceDisconnected(device) {
+    if (!notifyOnDisconnected) return
+
+    var name = device ? Model.safeArg(Model.displayName(device), 64) : "USB device"
+    var meta = device ? Model.safeArg(Model.deviceMeta(device), 96) : ""
+
+    Util.execArgv([
+      "omarchy-notification-send",
+      "-u", "low",
+      "-t", "3000",
+      "-g", "󰚥",
+      "--app-name", "usbguard",
+      "USB device disconnected",
+      name + (meta !== "-" && meta !== "" ? " — " + meta : "")
+    ])
   }
 
   function announceBlocked(device) {

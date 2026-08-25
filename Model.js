@@ -271,6 +271,12 @@ function isBlockedInsert(event) {
   return event.target === "block" || event.target === "reject"
 }
 
+// A device that was unplugged.
+function isDeviceRemove(event) {
+  if (!event || event.kind !== "presence") return false
+  return String(event.event || "").toLowerCase() === "remove"
+}
+
 // ---------------------------------------------------------------- presenting
 
 // Device-supplied strings (name, serial) are attacker-controlled: a USB device

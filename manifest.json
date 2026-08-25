@@ -21,6 +21,7 @@
     "defaults": {
       "refreshIntervalSec": 30,
       "notifyOnBlocked": true,
+      "notifyOnDisconnected": true,
       "rulesPath": "/etc/usbguard/rules.conf"
     },
     "schema": [
@@ -40,6 +41,13 @@
         "label": "Notify on blocked devices",
         "defaultValue": true,
         "description": "Raise a notification when a device is plugged in and the policy blocks it."
+      },
+      {
+        "key": "notifyOnDisconnected",
+        "type": "boolean",
+        "label": "Notify on disconnected devices",
+        "defaultValue": true,
+        "description": "Raise a brief notification when a device is unplugged."
       },
       {
         "key": "rulesPath",
