@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "id": "fcsonline.usbguard",
+  "name": "USB Guard",
+  "version": "1.0.0",
+  "author": "fcsonline",
+  "license": "MIT",
+  "description": "USBGuard in the Omarchy bar: see every USB device the daemon knows about, and allow, block, or reject it for this session or for good.",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "Panel.qml"
+  },
+  "barWidget": {
+    "displayName": "USB Guard",
+    "description": "Shield in the bar that turns urgent when a USB device is blocked, with a panel to allow, block, or reject devices.",
+    "category": "Security",
+    "allowMultiple": false,
+    "defaultSection": "right",
+    "defaults": {
+      "refreshIntervalSec": 30,
+      "notifyOnBlocked": true,
+      "rulesPath": "/etc/usbguard/rules.conf"
+    },
+    "schema": [
+      {
+        "key": "refreshIntervalSec",
+        "type": "integer",
+        "label": "Refresh interval (seconds)",
+        "min": 5,
+        "max": 3600,
+        "step": 5,
+        "defaultValue": 30,
+        "description": "Backstop poll. Device events arrive live from usbguard watch; this only covers the gaps."
+      },
+      {
+        "key": "notifyOnBlocked",
+        "type": "boolean",
+        "label": "Notify on blocked devices",
+        "defaultValue": true,
+        "description": "Raise a notification when a device is plugged in and the policy blocks it."
+      },
+      {
+        "key": "rulesPath",
+        "type": "path",
+        "label": "Rule file",
+        "defaultValue": "/etc/usbguard/rules.conf",
+        "description": "Opened with sudoedit by the panel's Rules button."
+      }
+    ]
+  }
+}

@@ -1,0 +1,204 @@
+# USB Guard for Omarchy
+
+A bar widget for [Omarchy](https://omarchy.org) 4.x (Quattro) that puts
+[USBGuard](https://usbguard.github.io/) where you can actually use it: a shield
+in the bar that turns urgent the moment a USB device is blocked, and a panel
+that lets you allow, block, or reject any device with one click.
+
+```
+  󰒃 1        ┌──────────────────────────────────────────────┐
+             │  󰒃  USB Guard                            1  │
+             │     4 ALLOWED · 1 BLOCKED                    │
+             │  ──────────────────────────────────────────  │
+             │  DEVICES                                     │
+             │  ●  Ultra Fit                    󰄬  󰌾  󰅙  │
+             │     0781:5583 · Mass storage · HID · port 1-4 │
+             │  ●  USB Receiver                 󰄬  󰌾  󰅙  │
+             │     046d:c52b · HID · port 1-2               │
+             │  ●  xHCI Host Controller         󰄬  󰌾  󰅙  │
+             │     1d6b:0002 · Hub · port usb1              │
+             │  ──────────────────────────────────────────  │
+             │  󰑓 Refresh   󰈙 Rules                        │
+             │  Left click acts for this session ·          │
+             │  right click writes a permanent rule         │
+             └──────────────────────────────────────────────┘
+```
+
+## What it does
+
+- **Shield in the bar.** Themed like everything else; it takes the urgent color
+  and grows a count as soon as a device is sitting blocked.
+- **Live, not polled.** State comes from `usbguard watch`, so the bar reacts the
+  instant a device is plugged in. A 30 second poll backs it up, and the watch
+  reconnects with backoff whenever the daemon goes away.
+- **A notification when something is blocked**, with a click that opens the
+  panel on the device in question.
+- **Allow / block / reject per device.** Left click applies the change to this
+  session; right click writes a permanent rule (`usbguard ... -p`) so it
+  survives a reboot.
+- **Device interface classes**, so you can see that the stick you just plugged in
+  also claims to be a keyboard before you allow it.
+- **No sudo, no polkit.** The widget talks to `usbguard-daemon` over its IPC
+  socket as your own user. The one privileged thing it offers — editing the rule
+  file — is handed to `sudoedit` in a terminal.
+
+## Requirements
+
+- Omarchy 4.x (Quattro), i.e. the Quickshell-based `omarchy-shell`
+- `usbguard`, with `usbguard-daemon` running and your user in `IPCAllowedUsers`
+
+`setup.sh` does all of that for you.
+
+## Install
+
+```bash
+omarchy plugin add https://github.com/fcsonline/omaguard --enable
+~/.config/omarchy/plugins/fcsonline.usbguard/setup.sh
+```
+
+The plugin lands in `~/.config/omarchy/plugins/fcsonline.usbguard/` (the
+directory is named after the manifest id, not the repo).
+
+Place the widget wherever you want it:
+
+```bash
+omarchy bar move fcsonline.usbguard --section right
+```
+
+### What setup.sh does
+
+1. Installs `usbguard`.
+2. Generates the baseline policy from the devices connected **right now**, so
+   the hardware you are using keeps working (`usbguard generate-policy`).
+3. Adds your user to `IPCAllowedUsers` in
+   `/etc/usbguard/usbguard-daemon.conf`, which is what lets the widget work
+   without elevation.
+4. Sets `ImplicitPolicyTarget=block` and `InsertedDevicePolicy=apply-policy`:
+   anything plugged in from now on is blocked until you allow it.
+5. Enables and starts `usbguard.service`.
+
+It is idempotent — run it again after plugging in hardware you want in the
+baseline, with `--regenerate-policy` to rebuild the rule file (the old one is
+backed up first). `--yes` skips the prompt, `--user <name>` grants IPC access to
+someone other than the invoking user.
+
+> **Plug in everything you rely on before running it**, and keep a wired
+> keyboard attached while you test. USBGuard's whole job is to stop the kernel
+> from authorizing devices your policy does not cover, and that includes the
+> keyboard you would need to undo it.
+
+`setup.sh` deliberately leaves `PresentDevicePolicy=keep`, so devices that are
+already connected when the daemon starts are never de-authorized — a policy
+generated at an awkward moment cannot lock you out at boot. Once you trust your
+rule file, switch it to `apply-policy` for a stricter setup.
+
+## Using it
+
+**Bar**
+
+| Action | What happens |
+|--------|--------------|
+| Left click | Open/close the panel |
+| Right click | Re-read the device list |
+
+**Panel**
+
+| Key | Action |
+|-----|--------|
+| `j` / `k`, arrows | Move the cursor |
+| `Enter` / `Space` | Toggle the selected device between allowed and blocked |
+| `a` / `A` | Allow for this session / permanently |
+| `b` / `B` | Block for this session / permanently |
+| `x` | Reject the selected device |
+| `r` | Refresh |
+| `e` | Edit the rule file with `sudoedit` |
+| `Esc` | Close |
+
+Mouse: hover moves the cursor, but only the three chips on a row change
+anything — a row click never changes a policy by accident. Left click on a chip
+acts for this session, right click writes a permanent rule. The chip matching a
+device's current state is shown as selected, so right-clicking a highlighted
+Allow is how you make a device you already trust permanent.
+
+The dot on the left of each row is the device's current target: accent for
+allowed, urgent for blocked, dim for rejected. A device whose interface list
+claims both HID and mass storage gets its detail line in the urgent color —
+that combination is the classic BadUSB shape.
+
+## Settings
+
+Set these per widget instance in `~/.config/omarchy/shell.json`, or through
+_Setup > Bar_:
+
+| Key | Default | What it does |
+|-----|---------|--------------|
+| `refreshIntervalSec` | `30` | Backstop poll interval; events arrive live regardless |
+| `notifyOnBlocked` | `true` | Raise a notification when an inserted device is blocked |
+| `rulesPath` | `/etc/usbguard/rules.conf` | What the Rules button opens |
+
+```json
+{ "id": "fcsonline.usbguard", "refreshIntervalSec": 15, "notifyOnBlocked": true }
+```
+
+## IPC
+
+The widget registers its own IPC target, so scripts and keybinds can drive it:
+
+```bash
+omarchy-shell fcsonline.usbguard toggle     # open/close the panel
+omarchy-shell fcsonline.usbguard refresh
+omarchy-shell fcsonline.usbguard status     # JSON: counts and daemon health
+omarchy-shell fcsonline.usbguard allow 9    # by usbguard device id
+omarchy-shell fcsonline.usbguard block 9
+omarchy-shell fcsonline.usbguard reject 9
+```
+
+Only digits are accepted as a device id; `usbguard allow-device` also takes a
+whole rule, and this never passes one on.
+
+## Notes on trust
+
+A USB device supplies its own name and serial. Both are attacker-controlled
+strings, so:
+
+- everything that reaches a label is stripped of control characters and
+  truncated (`Model.sanitize`)
+- notifications go out through `omarchy-notification-send`, which passes the
+  text to the notification daemon as typed D-Bus parameters rather than as
+  command-line arguments, and the strings are stripped of leading dashes on the
+  way in
+- device ids are validated as digits before they reach a command line
+
+The plugin itself runs unsandboxed inside `omarchy-shell`, like every Omarchy
+plugin. Read it before you enable it.
+
+## Uninstall
+
+```bash
+omarchy plugin remove fcsonline.usbguard
+sudo systemctl disable --now usbguard.service   # if you want USBGuard gone too
+```
+
+## Development
+
+```bash
+omarchy plugin validate .
+qmllint -I "$OMARCHY_PATH/shell" Panel.qml Service.qml   # qs.* imports resolve from there
+qs log -p "$OMARCHY_PATH/shell" --tail 100
+```
+
+Saving a file under `~/.config/omarchy/plugins/` reloads the plugin
+automatically; `omarchy-shell shell rescanPlugins` forces it.
+
+Layout:
+
+| File | What it is |
+|------|------------|
+| `Panel.qml` | Bar widget and panel (the `barWidget` entry point) |
+| `Service.qml` | usbguard CLI plumbing: watch stream, polling, actions |
+| `Model.js` | Rule/event parsing and presentation helpers |
+| `setup.sh` | Installs and configures USBGuard |
+
+## License
+
+MIT — see [LICENSE](LICENSE).
