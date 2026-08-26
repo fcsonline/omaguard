@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "id": "fcsonline.usbguard",
+  "id": "io.github.fcsonline.usbguard",
   "name": "USB Guard",
   "version": "1.0.0",
   "author": "fcsonline",

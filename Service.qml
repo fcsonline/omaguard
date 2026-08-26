@@ -204,7 +204,7 @@ Item {
       "--app-name", "usbguard",
       "USB device blocked",
       name + (meta !== "-" ? " — " + meta : ""),
-      "--exec", "omarchy-shell", "fcsonline.usbguard", "open"
+      "--exec", "omarchy-shell", "io.github.fcsonline.usbguard", "open"
     ])
   }
 

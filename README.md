@@ -78,16 +78,16 @@ installs no sudoers rule, and asks before any of it.
 
 ```bash
 omarchy plugin add https://github.com/fcsonline/omaguard --enable
-~/.config/omarchy/plugins/fcsonline.usbguard/setup.sh
+~/.config/omarchy/plugins/io.github.fcsonline.usbguard/setup.sh
 ```
 
-The plugin lands in `~/.config/omarchy/plugins/fcsonline.usbguard/` (the
+The plugin lands in `~/.config/omarchy/plugins/io.github.fcsonline.usbguard/` (the
 directory is named after the manifest id, not the repo).
 
 Place the widget wherever you want it:
 
 ```bash
-omarchy bar move fcsonline.usbguard --section right
+omarchy bar move io.github.fcsonline.usbguard --section right
 ```
 
 ### What setup.sh does
@@ -162,7 +162,7 @@ _Setup > Bar_:
 | `rulesPath` | `/etc/usbguard/rules.conf` | What the Rules button opens |
 
 ```json
-{ "id": "fcsonline.usbguard", "refreshIntervalSec": 15, "notifyOnBlocked": true }
+{ "id": "io.github.fcsonline.usbguard", "refreshIntervalSec": 15, "notifyOnBlocked": true }
 ```
 
 ## IPC
@@ -170,12 +170,12 @@ _Setup > Bar_:
 The widget registers its own IPC target, so scripts and keybinds can drive it:
 
 ```bash
-omarchy-shell fcsonline.usbguard toggle     # open/close the panel
-omarchy-shell fcsonline.usbguard refresh
-omarchy-shell fcsonline.usbguard status     # JSON: counts and daemon health
-omarchy-shell fcsonline.usbguard allow 9    # by usbguard device id
-omarchy-shell fcsonline.usbguard block 9
-omarchy-shell fcsonline.usbguard reject 9
+omarchy-shell io.github.fcsonline.usbguard toggle     # open/close the panel
+omarchy-shell io.github.fcsonline.usbguard refresh
+omarchy-shell io.github.fcsonline.usbguard status     # JSON: counts and daemon health
+omarchy-shell io.github.fcsonline.usbguard allow 9    # by usbguard device id
+omarchy-shell io.github.fcsonline.usbguard block 9
+omarchy-shell io.github.fcsonline.usbguard reject 9
 ```
 
 Only digits are accepted as a device id; `usbguard allow-device` also takes a
@@ -200,7 +200,7 @@ plugin. Read it before you enable it.
 ## Uninstall
 
 ```bash
-omarchy plugin remove fcsonline.usbguard
+omarchy plugin remove io.github.fcsonline.usbguard
 sudo systemctl disable --now usbguard.service   # if you want USBGuard gone too
 ```
 

@@ -17,8 +17,8 @@ import "Model.js" as Model
 // stays out for good.
 Panel {
   id: root
-  moduleName: "fcsonline.usbguard"
-  ipcTarget: "fcsonline.usbguard"
+  moduleName: "io.github.fcsonline.usbguard"
+  ipcTarget: "io.github.fcsonline.usbguard"
   manageIpc: false
 
   property int deviceIndex: 0
