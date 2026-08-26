@@ -17,8 +17,8 @@ import "Model.js" as Model
 // stays out for good.
 Panel {
   id: root
-  moduleName: "io.github.fcsonline.usbguard"
-  ipcTarget: "io.github.fcsonline.usbguard"
+  moduleName: "io.github.fcsonline.omaguard"
+  ipcTarget: "io.github.fcsonline.omaguard"
   manageIpc: false
 
   property int deviceIndex: 0
@@ -38,11 +38,11 @@ Panel {
     : Model.failureHeadline(guard.failureKind)
 
   readonly property string barTooltip: {
-    if (!guard.probed) return "USB Guard"
-    if (!guard.healthy) return "USB Guard — " + Model.failureHeadline(guard.failureKind)
-    if (pendingCount === 1) return "USB Guard — 1 device blocked"
-    if (pendingCount > 1) return "USB Guard — " + pendingCount + " devices blocked"
-    return "USB Guard — " + Model.statusSummary(devices)
+    if (!guard.probed) return "OmaGuard"
+    if (!guard.healthy) return "OmaGuard — " + Model.failureHeadline(guard.failureKind)
+    if (pendingCount === 1) return "OmaGuard — 1 device blocked"
+    if (pendingCount > 1) return "OmaGuard — " + pendingCount + " devices blocked"
+    return "OmaGuard — " + Model.statusSummary(devices)
   }
 
   function selectedDevice() {
@@ -217,7 +217,7 @@ Panel {
 
           PanelHero {
             width: parent.width
-            title: "USB Guard"
+            title: "OmaGuard"
             meta: root.statusLine
             detail: root.attention ? String(root.pendingCount) : ""
             foreground: root.foreground

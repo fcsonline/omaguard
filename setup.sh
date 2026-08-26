@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# One-shot USBGuard setup for the Omarchy USB Guard plugin.
+# One-shot USBGuard setup for the Omarchy OmaGuard plugin.
 #
 # What it does, in order:
 #   1. installs usbguard (pacman)
@@ -191,8 +191,8 @@ cat <<'DONE'
   Done.
 
   Next:
-    omarchy plugin enable io.github.fcsonline.usbguard   # if the widget is not on the bar yet
-    omarchy bar move io.github.fcsonline.usbguard        # to place it
+    omarchy plugin enable io.github.fcsonline.omaguard   # if the widget is not on the bar yet
+    omarchy bar move io.github.fcsonline.omaguard        # to place it
 
   Try it: plug in a USB stick. It should be blocked, the shield in the bar
   should turn urgent, and the panel should offer Allow / Block / Reject.

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "id": "io.github.fcsonline.usbguard",
-  "name": "USB Guard",
+  "id": "io.github.fcsonline.omaguard",
+  "name": "OmaGuard",
   "version": "1.0.0",
   "author": "fcsonline",
   "license": "MIT",
@@ -13,7 +13,7 @@
     "barWidget": "Panel.qml"
   },
   "barWidget": {
-    "displayName": "USB Guard",
+    "displayName": "OmaGuard",
     "description": "Shield in the bar that turns urgent when a USB device is blocked, with a panel to allow, block, or reject devices.",
     "category": "Security",
     "allowMultiple": false,
