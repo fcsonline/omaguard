@@ -49,6 +49,31 @@ that lets you allow, block, or reject any device with one click.
 
 `setup.sh` does all of that for you.
 
+### External dependencies, privileges, and services
+
+Everything the plugin shells out to, and why:
+
+| Command | Where | Privilege | Why |
+|---------|-------|-----------|-----|
+| `usbguard list-devices` / `watch` | widget, continuously | none — your user, over the daemon's IPC socket | Read device state and events |
+| `usbguard allow-device` / `block-device` / `reject-device` | widget, on your click | none — same IPC socket | Apply a policy decision |
+| `omarchy-notification-send` | widget, when a device is blocked | none | Raise the notification |
+| `omarchy-launch-floating-terminal-with-presentation` | widget, Rules / Run setup buttons | none itself | Open a terminal for the two commands below |
+| `sudoedit /etc/usbguard/rules.conf` | that terminal, Rules button | **root, interactive** | Edit the rule file |
+| `setup.sh` | that terminal, or by hand | **root, interactive**, and only what it prints | See below |
+
+The widget itself never elevates and never runs a second Quickshell process.
+Installing the plugin runs no code at all — `omarchy plugin add` only clones
+files — so `setup.sh` runs when, and only when, you run it.
+
+`setup.sh` uses `sudo` for: `pacman -S usbguard`; writing
+`/etc/usbguard/rules.conf` (the existing file is backed up first, and kept
+untouched unless you pass `--regenerate-policy`); five keys in
+`/etc/usbguard/usbguard-daemon.conf` (`IPCAllowedUsers`, which it merges rather
+than replaces, plus the four policy targets listed above); and
+`systemctl enable --now usbguard.service`. It touches nothing under `$HOME`,
+installs no sudoers rule, and asks before any of it.
+
 ## Install
 
 ```bash
