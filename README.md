@@ -5,7 +5,7 @@ A bar widget for [Omarchy](https://omarchy.org) 4.x (Quattro) that puts
 in the bar that turns urgent the moment a USB device is blocked, and a panel
 that lets you allow, block, or reject any device with one click.
 
-![The OmaGuard panel open from the bar, listing USB devices with allow, block, and reject chips](demo.jpg)
+![The OmaGuard panel open from the bar, listing USB devices with allow, block, and reject chips](preview.jpg)
 
 ## What it does
 
