@@ -5,24 +5,7 @@ A bar widget for [Omarchy](https://omarchy.org) 4.x (Quattro) that puts
 in the bar that turns urgent the moment a USB device is blocked, and a panel
 that lets you allow, block, or reject any device with one click.
 
-```
-  󰒃 1        ┌──────────────────────────────────────────────┐
-             │  󰒃  OmaGuard                             1  │
-             │     4 ALLOWED · 1 BLOCKED                    │
-             │  ──────────────────────────────────────────  │
-             │  DEVICES                                     │
-             │  ●  Ultra Fit                    󰄬  󰌾  󰅙  │
-             │     0781:5583 · Mass storage · HID · port 1-4 │
-             │  ●  USB Receiver                 󰄬  󰌾  󰅙  │
-             │     046d:c52b · HID · port 1-2               │
-             │  ●  xHCI Host Controller         󰄬  󰌾  󰅙  │
-             │     1d6b:0002 · Hub · port usb1              │
-             │  ──────────────────────────────────────────  │
-             │  󰑓 Refresh   󰈙 Rules                        │
-             │  Left click acts for this session ·          │
-             │  right click writes a permanent rule         │
-             └──────────────────────────────────────────────┘
-```
+![The OmaGuard panel open from the bar, listing USB devices with allow, block, and reject chips](demo.jpg)
 
 ## What it does
 
@@ -70,9 +53,11 @@ files — so `setup.sh` runs when, and only when, you run it.
 `/etc/usbguard/rules.conf` (the existing file is backed up first, and kept
 untouched unless you pass `--regenerate-policy`); five keys in
 `/etc/usbguard/usbguard-daemon.conf` (`IPCAllowedUsers`, which it merges rather
-than replaces, plus the four policy targets listed above); and
+than replaces, plus the four policy targets listed above);
+`/etc/usbguard/.omaguard-setup-state`, the record of what it changed; and
 `systemctl enable --now usbguard.service`. It touches nothing under `$HOME`,
-installs no sudoers rule, and asks before any of it.
+installs no sudoers rule, and asks before any of it. All of it is reversible
+with `setup.sh --undo`.
 
 ## Install
 
@@ -106,6 +91,12 @@ It is idempotent — run it again after plugging in hardware you want in the
 baseline, with `--regenerate-policy` to rebuild the rule file (the old one is
 backed up first). `--yes` skips the prompt, `--user <name>` grants IPC access to
 someone other than the invoking user.
+
+Every file it touches is copied aside before the first edit, and what it did is
+recorded in `/etc/usbguard/.omaguard-setup-state`, so `setup.sh --undo` puts the
+machine back: the daemon config restored from that copy, the policy file
+restored or removed, the service stopped and disabled. It leaves the `usbguard`
+package alone and prints the `pacman -Rns` line instead of running it.
 
 > **Plug in everything you rely on before running it**, and keep a wired
 > keyboard attached while you test. USBGuard's whole job is to stop the kernel
@@ -188,11 +179,24 @@ strings, so:
 
 - everything that reaches a label is stripped of control characters and
   truncated (`Model.sanitize`)
+- every `Text` in the panel is pinned to `Text.PlainText`. QML's default is
+  `Text.AutoText`, which sniffs a string and switches to rich text on its own —
+  a device that called itself `<img src="http://…">` would otherwise have the
+  panel fetch it
+- the rule tokenizer honours usbguard's backslash escaping, so a device whose
+  name contains a `"` cannot end the value early and push the rest of its name
+  back through the parser as attribute/value pairs. Before that, a stick named
+  `Ultra Fit"` dropped its own `with-interface` list — and the BadUSB warning
+  that depends on it — out of the panel
 - notifications go out through `omarchy-notification-send`, which passes the
   text to the notification daemon as typed D-Bus parameters rather than as
-  command-line arguments, and the strings are stripped of leading dashes on the
-  way in
+  command-line arguments; the strings are stripped of leading dashes on the way
+  in, and HTML-escaped, because a notification body is markup
+- notifications are capped as a whole, not just per device, so a device that
+  re-enumerates under a fresh identity cannot spray critical toasts
 - device ids are validated as digits before they reach a command line
+- paths handed to the terminal launcher are shell-quoted: that launcher joins
+  its arguments with `$*` and runs the result through `bash -c`
 
 The plugin itself runs unsandboxed inside `omarchy-shell`, like every Omarchy
 plugin. Read it before you enable it.
@@ -200,8 +204,18 @@ plugin. Read it before you enable it.
 ## Uninstall
 
 ```bash
+~/.config/omarchy/plugins/io.github.fcsonline.omaguard/setup.sh --undo
 omarchy plugin remove io.github.fcsonline.omaguard
-sudo systemctl disable --now usbguard.service   # if you want USBGuard gone too
+```
+
+`--undo` restores `/etc/usbguard/usbguard-daemon.conf` (including the
+`IPCAllowedUsers` entry setup.sh added), restores or removes
+`/etc/usbguard/rules.conf`, and stops and disables `usbguard.service`. Run it
+before removing the plugin, while the script is still on disk. To drop the
+package too:
+
+```bash
+sudo pacman -Rns usbguard
 ```
 
 ## Development

@@ -49,6 +49,13 @@ var STRING_ATTRIBUTES = {
 
 var TARGET_RANK = { "block": 0, "reject": 1, "allow": 2 }
 
+// The keys below are read out of usbguard's output, so a lookup has to be a
+// lookup: `INTERFACE_CLASSES["constructor"]` otherwise answers with a function
+// off Object.prototype, and that ends up spliced into a device's detail line.
+function lookup(table, key) {
+  return Object.prototype.hasOwnProperty.call(table, key) ? table[key] : undefined
+}
+
 // ---------------------------------------------------------------- tokenizer
 
 // Returns [{ kind: "word"|"string"|"set", value|values }]. Unterminated quotes
@@ -67,13 +74,31 @@ function tokenize(rule) {
     }
 
     if (ch === '"') {
-      var end = text.indexOf('"', i + 1)
-      if (end === -1) {
-        tokens.push({ kind: "string", value: text.substring(i + 1) })
-        break
+      // usbguard quotes string values and escapes `"` and `\` inside them with
+      // a backslash, so the closing quote is the first one NOT preceded by a
+      // backslash. Stopping at the first bare quote instead would end the value
+      // early and hand the rest of a device-chosen name back to this loop as
+      // attribute/value pairs -- which is how a stick called `Ultra Fit"` used
+      // to drop its own with-interface list out of the panel.
+      var value = ""
+      var j = i + 1
+      while (j < text.length) {
+        var c = text.charAt(j)
+        if (c === "\\" && j + 1 < text.length) {
+          value += text.charAt(j + 1)
+          j += 2
+          continue
+        }
+        if (c === '"') {
+          j++
+          break
+        }
+        value += c
+        j++
       }
-      tokens.push({ kind: "string", value: text.substring(i + 1, end) })
-      i = end + 1
+      // An unterminated quote takes the rest of the line, as before.
+      tokens.push({ kind: "string", value: value })
+      i = j
       continue
     }
 
@@ -156,7 +181,7 @@ function parseRule(rule) {
       continue
     }
 
-    var field = STRING_ATTRIBUTES[key]
+    var field = lookup(STRING_ATTRIBUTES, key)
     if (field && next && next.value !== undefined) {
       device[field] = String(next.value)
       i++
@@ -184,7 +209,7 @@ function parseDevices(raw) {
 
   for (var i = 0; i < lines.length; i++) {
     var device = parseDeviceLine(lines[i])
-    if (device && TARGET_RANK[device.target] !== undefined) devices.push(device)
+    if (device && lookup(TARGET_RANK, device.target) !== undefined) devices.push(device)
   }
 
   return sortDevices(devices)
@@ -198,8 +223,8 @@ function sortDevices(devices) {
   var list = (devices || []).slice()
 
   list.sort(function(a, b) {
-    var rankA = TARGET_RANK[a.target]
-    var rankB = TARGET_RANK[b.target]
+    var rankA = lookup(TARGET_RANK, a.target)
+    var rankB = lookup(TARGET_RANK, b.target)
     if (rankA === undefined) rankA = 9
     if (rankB === undefined) rankB = 9
     if (rankA !== rankB) return rankA - rankB
@@ -294,6 +319,29 @@ function safeArg(text, limit) {
   return clean === "" ? "-" : clean
 }
 
+// omarchy-launch-floating-terminal-with-presentation takes a command LINE, not
+// an argv: it joins what it is handed with "$*" and runs the result through
+// `bash -c`. Anything variable crossing that boundary has to arrive quoted --
+// otherwise a rule file called `my rules.conf` opens two files, and one called
+// `rules.conf; id` runs a second command in the terminal where the user is
+// about to type their sudo password.
+function shellQuote(text) {
+  var value = String(text === undefined || text === null ? "" : text)
+  return "'" + value.replace(/'/g, "'\\''") + "'"
+}
+
+// For the one place a device string lands somewhere that parses markup: the
+// body of a desktop notification, which the freedesktop spec says may carry a
+// small HTML subset -- <b>, <i>, <a href>, <img src>. The panel avoids this by
+// pinning every Text to Text.PlainText; the notification daemon is not ours to
+// configure, so the markup is escaped on the way out instead.
+function escapeMarkup(text) {
+  return String(text === undefined || text === null ? "" : text)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+}
+
 function displayName(device) {
   if (!device) return "Unknown device"
   var name = sanitize(device.name, 64)
@@ -309,7 +357,7 @@ function vendorProduct(device) {
 
 function interfaceClass(code) {
   var head = String(code || "").split(":")[0].toLowerCase()
-  return INTERFACE_CLASSES[head] || ("Class " + (head || "??"))
+  return lookup(INTERFACE_CLASSES, head) || ("Class " + (head || "??"))
 }
 
 // "HID · Mass storage" -- the interface classes are what actually decide

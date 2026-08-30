@@ -224,6 +224,7 @@ Panel {
             fontFamily: root.fontFamily
             iconComponent: Component {
               Text {
+                textFormat: Text.PlainText
                 text: "󰒃"
                 color: root.attention ? root.urgent : root.foreground
                 font.family: root.fontFamily
@@ -233,6 +234,7 @@ Panel {
           }
 
           Text {
+            textFormat: Text.PlainText
             visible: guard.actionStatus !== ""
             width: parent.width
             text: guard.actionStatus
@@ -250,6 +252,7 @@ Panel {
             spacing: Style.spacing.rowGap
 
             Text {
+              textFormat: Text.PlainText
               width: parent.width
               text: Model.failureHint(guard.failureKind, guard.user)
               color: root.foreground
@@ -259,6 +262,7 @@ Panel {
             }
 
             Text {
+              textFormat: Text.PlainText
               visible: guard.failureDetail !== ""
               width: parent.width
               text: guard.failureDetail
@@ -311,6 +315,7 @@ Panel {
             }
 
             Text {
+              textFormat: Text.PlainText
               visible: root.devices.length === 0
               width: parent.width
               text: "No USB devices reported."
@@ -371,6 +376,7 @@ Panel {
           }
 
           Text {
+            textFormat: Text.PlainText
             visible: guard.healthy && root.devices.length > 0
             width: parent.width
             text: "Left click acts for this session · right click writes a permanent rule"
@@ -442,6 +448,7 @@ Panel {
         spacing: Style.space(1)
 
         Text {
+          textFormat: Text.PlainText
           Layout.fillWidth: true
           text: Model.displayName(deviceRow.device)
           color: root.foreground
@@ -452,6 +459,7 @@ Panel {
         }
 
         Text {
+          textFormat: Text.PlainText
           Layout.fillWidth: true
           text: Model.deviceMeta(deviceRow.device)
           color: Model.looksLikeCombo(deviceRow.device) ? root.urgent : root.dim

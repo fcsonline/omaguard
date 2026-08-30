@@ -22,10 +22,11 @@ Item {
 
   readonly property string user: Quickshell.env("USER")
   // Resolved against this file, so a cloned or hand-installed copy still finds
-  // its own setup.sh rather than a hardcoded plugin path.
-  readonly property string pluginDir: String(Qt.resolvedUrl("."))
+  // its own setup.sh rather than a hardcoded plugin path. It arrives as a URL,
+  // so a directory with a space in it comes back percent-encoded.
+  readonly property string pluginDir: decodeURIComponent(String(Qt.resolvedUrl("."))
     .replace(/^file:\/\//, "")
-    .replace(/\/+$/, "")
+    .replace(/\/+$/, ""))
 
   property bool installed: true
   property bool probed: false
@@ -42,9 +43,17 @@ Item {
 
   readonly property int refreshIntervalSec: intSetting("refreshIntervalSec", 30, 5, 3600)
   readonly property bool notifyOnBlocked: boolSetting("notifyOnBlocked", true)
-  readonly property string rulesPath: stringSetting("rulesPath", "/etc/usbguard/rules.conf")
+  // Handed to sudoedit in a terminal, so a relative path here is a setting
+  // typo rather than something worth resolving against a guessed directory.
+  readonly property string rulesPath: {
+    var configured = stringSetting("rulesPath", "/etc/usbguard/rules.conf")
+    return configured.charAt(0) === "/" ? configured : "/etc/usbguard/rules.conf"
+  }
 
   signal deviceBlocked(var device)
+
+  // Most toasts raised in any one minute, however many devices arrive.
+  readonly property int notifyBurst: 5
 
   // Pending `usbguard <verb>-device` invocations. One process runs at a time so
   // a burst of clicks (or a hub's worth of interfaces) applies in order.
@@ -52,6 +61,10 @@ Item {
   property var _notified: ({})
   property double _watchStartedAt: 0
   property int _watchBackoffMs: 1000
+  // A device that re-enumerates under a fresh identity gets past the per-device
+  // dedup below every time, so the toasts are capped as a whole as well.
+  property double _notifyWindowStart: 0
+  property int _notifyWindowCount: 0
 
   function setting(name, fallback) {
     var value = settings ? settings[name] : undefined
@@ -185,13 +198,25 @@ Item {
     var now = Date.now()
     if (_notified[key] && now - _notified[key] < 60000) return
 
+    // Every distinct device still costs a critical toast and a process, and
+    // "distinct" is the device's own word for it -- a hostile stick can churn
+    // its descriptors and mint a new identity per insert. Past notifyBurst in
+    // a minute, stop announcing: the shield keeps its count and the panel
+    // keeps its list, which is the part that has to stay true.
+    if (now - _notifyWindowStart > 60000) {
+      _notifyWindowStart = now
+      _notifyWindowCount = 0
+    }
+    if (_notifyWindowCount >= notifyBurst) return
+    _notifyWindowCount++
+
     var seen = {}
     for (var existing in _notified) if (now - _notified[existing] < 300000) seen[existing] = _notified[existing]
     seen[key] = now
     _notified = seen
 
-    var name = Model.safeArg(Model.displayName(device), 64)
-    var meta = Model.safeArg(Model.deviceMeta(device), 96)
+    var name = Model.escapeMarkup(Model.safeArg(Model.displayName(device), 64))
+    var meta = Model.escapeMarkup(Model.safeArg(Model.deviceMeta(device), 96))
 
     // omarchy-notification-send talks to the notification daemon over busctl
     // with typed parameters, so a device that names itself "--hint=..." stays
@@ -226,12 +251,21 @@ Item {
 
   // ------------------------------------------------------------- helpers
 
+  // Both of these go to a launcher that joins its arguments with "$*" and runs
+  // the result through `bash -c`, so the paths cross a shell and are quoted for
+  // it. See Model.shellQuote.
   function editRules() {
-    Util.execArgv(["omarchy-launch-floating-terminal-with-presentation", "sudoedit", rulesPath])
+    Util.execArgv([
+      "omarchy-launch-floating-terminal-with-presentation",
+      "sudoedit", Model.shellQuote(rulesPath)
+    ])
   }
 
   function runSetup() {
-    Util.execArgv(["omarchy-launch-floating-terminal-with-presentation", pluginDir + "/setup.sh"])
+    Util.execArgv([
+      "omarchy-launch-floating-terminal-with-presentation",
+      Model.shellQuote(pluginDir + "/setup.sh")
+    ])
   }
 
   function statusJson() {
@@ -253,7 +287,10 @@ Item {
   Process {
     id: probeProcess
     running: false
-    command: ["bash", "-lc", "command -v usbguard >/dev/null 2>&1"]
+    // Not a login shell: Process resolves `usbguard` against the shell's own
+    // environment, and a probe that searched a login PATH instead could report
+    // it present and then fail to spawn it on every call after.
+    command: ["bash", "-c", "command -v usbguard >/dev/null 2>&1"]
     onExited: function(exitCode) {
       root.probed = true
       root.installed = exitCode === 0
